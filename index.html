@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>产假最大化计算器</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; background: #f5f5f7; color: #1d1d1f; min-height: 100vh; }
+.container { max-width: 900px; margin: 0 auto; padding: 20px; }
+h1 { font-size: 24px; font-weight: 700; margin-bottom: 20px; color: #1d1d1f; }
+
+/* City tabs */
+.city-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+.city-tab { padding: 6px 16px; border-radius: 20px; border: 1.5px solid #d1d1d6; background: #fff; cursor: pointer; font-size: 14px; transition: all 0.15s; }
+.city-tab.active { background: #007aff; color: #fff; border-color: #007aff; }
+
+/* Cards */
+.card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.card-title { font-size: 13px; font-weight: 600; color: #6e6e73; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 16px; }
+
+/* Input section */
+.input-row { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.input-row label { font-size: 15px; width: 100px; flex-shrink: 0; }
+.input-row input[type="date"] { border: 1.5px solid #d1d1d6; border-radius: 8px; padding: 6px 10px; font-size: 15px; outline: none; }
+.input-row input[type="date"]:focus { border-color: #007aff; }
+.radio-group { display: flex; gap: 16px; }
+.radio-group label { font-size: 15px; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+/* Date adjuster */
+.date-adjuster { display: flex; align-items: center; gap: 8px; }
+.adj-btn { width: 32px; height: 32px; border: 1.5px solid #d1d1d6; border-radius: 8px; background: #fff; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+.adj-btn:hover:not(:disabled) { border-color: #007aff; color: #007aff; }
+.adj-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.date-display { font-size: 15px; border: 1.5px solid #d1d1d6; border-radius: 8px; padding: 6px 10px; }
+
+/* Summary row */
+.summary-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 0; }
+.summary-item { flex: 1; min-width: 100px; background: #f5f5f7; border-radius: 10px; padding: 12px; text-align: center; }
+.summary-item .num { font-size: 28px; font-weight: 700; color: #007aff; }
+.summary-item .lbl { font-size: 12px; color: #6e6e73; margin-top: 2px; }
+.summary-item.holiday .num { color: #ff3b30; }
+.summary-item.weekend .num { color: #ff9500; }
+.summary-item.workday .num { color: #34c759; }
+
+/* Holiday breakdown */
+.holiday-breakdown { margin-top: 12px; font-size: 13px; color: #6e6e73; display: flex; flex-wrap: wrap; gap: 6px; }
+.hb-tag { background: #fff0f0; color: #ff3b30; border-radius: 6px; padding: 3px 8px; }
+
+/* Best plan */
+.best-plan { background: linear-gradient(135deg, #e8f4ff, #f0e8ff); border-radius: 12px; padding: 16px; }
+.best-plan .diff { font-size: 22px; font-weight: 700; color: #007aff; }
+.best-plan .desc { font-size: 14px; color: #3a3a3c; margin: 4px 0 12px; }
+.best-plan.already-best { background: linear-gradient(135deg, #e8ffe8, #f0ffe8); }
+.best-plan.already-best .diff { color: #34c759; }
+.apply-btn { padding: 8px 20px; background: #007aff; color: #fff; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.apply-btn:hover { background: #0066d6; }
+
+/* Calendar */
+.calendar-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.cal-months { display: flex; flex-wrap: wrap; gap: 20px; }
+.cal-month { flex: 1; min-width: 260px; }
+.cal-month-title { font-size: 14px; font-weight: 600; text-align: center; margin-bottom: 8px; color: #3a3a3c; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.cal-dow { font-size: 11px; color: #6e6e73; text-align: center; padding: 4px 0; }
+.cal-day { font-size: 13px; text-align: center; padding: 5px 2px; border-radius: 6px; position: relative; }
+.cal-day.outside { color: #c7c7cc; }
+.cal-day.in-leave { background: #e8f4ff; }
+.cal-day.holiday { background: #ff3b30; color: #fff; font-weight: 600; }
+.cal-day.weekend { background: #ff9500; color: #fff; }
+.cal-day.makeup { background: #c7c7cc; color: #fff; font-size: 10px; }
+.cal-day.today { outline: 2px solid #007aff; outline-offset: -2px; }
+.cal-day .tip { font-size: 9px; display: block; line-height: 1; margin-top: 1px; }
+.cal-more { font-size: 13px; color: #007aff; cursor: pointer; text-align: center; margin-top: 8px; }
+
+/* Combo plan */
+.combo-inputs { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.combo-input-item { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.combo-input-item input[type=range] { width: 100px; }
+.combo-input-item .val { font-weight: 600; color: #007aff; min-width: 20px; }
+.combo-timeline { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.combo-seg { display: flex; align-items: center; gap: 10px; font-size: 14px; padding: 8px 12px; border-radius: 8px; }
+.combo-seg.annual-pre { background: #f0fdf4; border-left: 4px solid #34c759; }
+.combo-seg.wedding { background: #fffbeb; border-left: 4px solid #f59e0b; }
+.combo-seg.maternity { background: #eff6ff; border-left: 4px solid #3b82f6; }
+.combo-seg.annual-post { background: #fdf4ff; border-left: 4px solid #a855f7; }
+.combo-seg .seg-label { font-weight: 600; width: 80px; flex-shrink: 0; }
+.combo-seg .seg-dates { color: #6e6e73; flex: 1; }
+.combo-seg .seg-days { font-size: 13px; color: #6e6e73; }
+.combo-total { background: #f5f5f7; border-radius: 10px; padding: 12px 16px; display: flex; gap: 24px; flex-wrap: wrap; }
+.combo-total .ct-item { font-size: 14px; }
+.combo-total .ct-item strong { color: #007aff; font-size: 20px; }
+.combo-note { font-size: 12px; color: #6e6e73; margin-top: 10px; line-height: 1.6; }
+.cal-day.annual-pre, .cal-day.annual-post { background: #bbf7d0; color: #166534; }
+.cal-day.wedding-day { background: #fde68a; color: #78350f; }
+.history-list { display: flex; flex-direction: column; gap: 10px; }
+.history-card { background: #f5f5f7; border-radius: 12px; padding: 14px 16px; position: relative; }
+.history-card.best-hist { border: 2px solid #007aff; background: #e8f4ff; }
+.history-card .h-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.history-card .h-main { font-size: 15px; font-weight: 600; }
+.history-card .h-sub { font-size: 13px; color: #6e6e73; margin-top: 4px; }
+.history-card .h-stats { display: flex; gap: 12px; margin-top: 8px; font-size: 13px; }
+.history-card .h-stat { color: #3a3a3c; }
+.history-card .h-stat span { font-weight: 600; }
+.del-btn { background: none; border: none; color: #c7c7cc; font-size: 18px; cursor: pointer; padding: 0 4px; line-height: 1; }
+.del-btn:hover { color: #ff3b30; }
+.history-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.save-btn { padding: 8px 20px; background: #34c759; color: #fff; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; }
+.save-btn:hover { background: #28a745; }
+.clear-btn { padding: 6px 14px; background: none; border: 1.5px solid #ff3b30; color: #ff3b30; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.clear-btn:hover { background: #ff3b30; color: #fff; }
+.empty-history { text-align: center; color: #c7c7cc; font-size: 14px; padding: 24px 0; }
+.best-badge { background: #007aff; color: #fff; font-size: 11px; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>产假最大化计算器</h1>
+
+  <!-- City -->
+  <div class="city-tabs" id="cityTabs"></div>
+
+  <!-- Input -->
+  <div class="card">
+    <div class="card-title">基本信息</div>
+    <div class="input-row">
+      <label>预产期</label>
+      <input type="date" id="dueDate" value="2026-09-18">
+    </div>
+    <div class="input-row">
+      <label>生产方式</label>
+      <div class="radio-group">
+        <label><input type="radio" name="birthType" value="0" checked> 顺产</label>
+        <label><input type="radio" name="birthType" value="15"> 剖腹产 (+15天)</label>
+      </div>
+    </div>
+    <div class="input-row">
+      <label>产假开始日期</label>
+      <div class="date-adjuster">
+        <button class="adj-btn" id="btnPrev">&#8592;</button>
+        <input type="date" id="startDateInput" style="border:1.5px solid #d1d1d6;border-radius:8px;padding:6px 10px;font-size:15px;outline:none;">
+        <button class="adj-btn" id="btnNext">&#8594;</button>
+      </div>
+      <span id="rangeHint" style="font-size:12px;color:#6e6e73;"></span>
+    </div>
+    <div class="input-row" style="color:#6e6e73;font-size:14px;gap:20px;">
+      <span>产假 <strong id="totalDays">—</strong> 天</span>
+      <span>结束日期：<strong id="endDate">—</strong></span>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="card">
+    <div class="card-title">假期分析</div>
+    <div class="summary-row">
+      <div class="summary-item holiday"><div class="num" id="statHoliday">—</div><div class="lbl">法定节假日</div></div>
+      <div class="summary-item weekend"><div class="num" id="statWeekend">—</div><div class="lbl">纯周末</div></div>
+      <div class="summary-item workday"><div class="num" id="statWorkday">—</div><div class="lbl">工作日</div></div>
+      <div class="summary-item"><div class="num" id="statTotal">—</div><div class="lbl">合计（天）</div></div>
+    </div>
+    <div class="holiday-breakdown" id="holidayBreakdown"></div>
+  </div>
+
+  <!-- Best plan -->
+  <div class="card">
+    <div class="card-title">最优方案推荐</div>
+    <div id="bestPlanBox"></div>
+  </div>
+
+  <!-- Combo -->
+  <div class="card">
+    <div class="card-title">拼假攻略</div>
+    <div class="combo-inputs">
+      <div class="combo-input-item">
+        <label>产前年假</label>
+        <input type="range" id="annualPre" min="0" max="5" value="5">
+        <span class="val" id="annualPreVal">5</span> 天
+      </div>
+      <div class="combo-input-item">
+        <label>婚假</label>
+        <input type="range" id="wedding" min="0" max="10" value="10">
+        <span class="val" id="weddingVal">10</span> 工作日
+      </div>
+      <div class="combo-input-item">
+        <label>产后年假</label>
+        <input type="range" id="annualPost" min="0" max="5" value="5">
+        <span class="val" id="annualPostVal">5</span> 天
+      </div>
+    </div>
+    <div class="combo-timeline" id="comboTimeline"></div>
+    <div class="combo-total" id="comboTotal"></div>
+    <div class="combo-note" id="comboNote"></div>
+  </div>
+
+  <!-- Calendar -->
+  <div class="card">
+    <div class="card-title">日历视图</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;font-size:12px;">
+      <span><span style="display:inline-block;width:12px;height:12px;background:#bbf7d0;border-radius:3px;vertical-align:middle;"></span> 年假</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#fde68a;border-radius:3px;vertical-align:middle;"></span> 婚假</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#e8f4ff;border-radius:3px;vertical-align:middle;"></span> 产假工作日</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#ff3b30;border-radius:3px;vertical-align:middle;"></span> 法定节假日</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#ff9500;border-radius:3px;vertical-align:middle;"></span> 周末</span>
+    </div>
+    <div class="cal-months" id="calMonths"></div>
+  </div>
+
+  <!-- History -->
+  <div class="card">
+    <div class="card-title">查询历史</div>
+    <div class="history-actions">
+      <button class="save-btn" id="saveBtn">保存本次方案</button>
+      <button class="clear-btn" id="clearBtn">清空全部</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+</div>
+</div>
+<script>
+// ── City data ──────────────────────────────────────────────
+const CITIES = [
+  { name: '北京', base: 158 },
+  { name: '上海', base: 158 },
+  { name: '广州', base: 178 },
+  { name: '成都', base: 158 },
+  { name: '武汉', base: 158 },
+  { name: '郑州', base: 188 },
+];
+
+// ── Holiday data 2026 & 2027 ───────────────────────────────
+// holidays: days off (including weekends that fall in holiday periods)
+// makeups: weekend days that require work (调休补班)
+const HOLIDAY_DATA = {
+  2026: {
+    holidays: {
+      '2026-01-01': '元旦',
+      '2026-02-17': '春节', '2026-02-18': '春节', '2026-02-19': '春节',
+      '2026-02-20': '春节', '2026-02-21': '春节', '2026-02-22': '春节', '2026-02-23': '春节',
+      '2026-04-06': '清明节',
+      '2026-05-01': '劳动节', '2026-05-02': '劳动节', '2026-05-03': '劳动节',
+      '2026-05-04': '劳动节', '2026-05-05': '劳动节',
+      '2026-05-31': '端午节', '2026-06-01': '端午节',
+      '2026-10-01': '国庆节', '2026-10-02': '国庆节', '2026-10-03': '国庆节',
+      '2026-10-04': '国庆节', '2026-10-05': '国庆节', '2026-10-06': '国庆节',
+      '2026-10-07': '国庆节', '2026-10-08': '中秋节',
+    },
+    makeups: new Set([
+      '2026-02-28', '2026-03-01',  // 春节调休
+      '2026-04-26',                // 劳动节调休
+      '2026-05-30',                // 端午调休
+      '2026-09-27',                // 国庆/中秋调休
+    ])
+  },
+  2027: {
+    holidays: {
+      '2027-01-01': '元旦',
+      '2027-02-05': '春节', '2027-02-06': '春节', '2027-02-07': '春节', '2027-02-08': '春节',
+      '2027-02-09': '春节', '2027-02-10': '春节', '2027-02-11': '春节', '2027-02-12': '春节',
+      '2027-04-05': '清明节',
+      '2027-05-01': '劳动节', '2027-05-02': '劳动节', '2027-05-03': '劳动节',
+      '2027-05-04': '劳动节', '2027-05-05': '劳动节',
+      '2027-06-19': '端午节', '2027-06-20': '端午节',
+      '2027-10-01': '国庆节', '2027-10-02': '国庆节', '2027-10-03': '国庆节',
+      '2027-10-04': '国庆节', '2027-10-05': '国庆节', '2027-10-06': '国庆节',
+      '2027-10-07': '国庆节',
+      '2027-10-08': '中秋节',
+    },
+    makeups: new Set([
+      '2027-01-31', '2027-02-28',  // 春节调休
+      '2027-04-25',                // 劳动节调休
+      '2027-06-12',                // 端午调休
+      '2027-09-26',                // 国庆调休
+    ])
+  }
+};
+
+function dateStr(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function parseDate(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+function addDays(d, n) {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+}
+function formatDate(s) {
+  const [y, m, d] = s.split('-');
+  return `${y}年${+m}月${+d}日`;
+}
+
+function getDayType(ds) {
+  // returns: 'holiday' | 'makeup' | 'weekend' | 'workday'
+  const yr = +ds.slice(0, 4);
+  const data = HOLIDAY_DATA[yr];
+  if (data) {
+    if (data.holidays[ds]) return 'holiday';
+    if (data.makeups.has(ds)) return 'makeup';
+  }
+  const dow = parseDate(ds).getDay();
+  if (dow === 0 || dow === 6) return 'weekend';
+  return 'workday';
+}
+
+function calcStats(startDs, totalDays) {
+  let holiday = 0, weekend = 0, workday = 0;
+  const byHoliday = {};
+  for (let i = 0; i < totalDays; i++) {
+    const ds = dateStr(addDays(parseDate(startDs), i));
+    const t = getDayType(ds);
+    if (t === 'holiday') {
+      holiday++;
+      const yr = +ds.slice(0, 4);
+      const name = HOLIDAY_DATA[yr]?.holidays[ds] || '节假日';
+      byHoliday[name] = (byHoliday[name] || 0) + 1;
+    } else if (t === 'weekend') {
+      weekend++;
+    } else {
+      workday++; // includes makeup days
+    }
+  }
+  return { holiday, weekend, workday, byHoliday };
+}
+
+function findBest(dueDs, totalDays) {
+  let best = null;
+  const due = parseDate(dueDs);
+  for (let offset = -30; offset <= 30; offset++) {
+    const ds = dateStr(addDays(due, offset));
+    const s = calcStats(ds, totalDays);
+    if (!best || s.workday > best.workday) {
+      best = { startDs: ds, ...s };
+    }
+  }
+  return best;
+}
+
+// ── State ──────────────────────────────────────────────────
+let state = {
+  cityIdx: 0,
+  dueDs: '2026-09-18',
+  extraDays: 0,
+  startDs: '',
+  comboSegs: [], // [{type, start, end}] shared with calendar
+};
+
+function getTotalDays() {
+  return CITIES[state.cityIdx].base + state.extraDays;
+}
+function getDueLimits() {
+  const due = parseDate(state.dueDs);
+  return { min: dateStr(addDays(due, -30)), max: dateStr(addDays(due, 30)) };
+}
+
+// ── Render ─────────────────────────────────────────────────
+function renderCities() {
+  const el = document.getElementById('cityTabs');
+  el.innerHTML = CITIES.map((c, i) =>
+    `<button class="city-tab${i === state.cityIdx ? ' active' : ''}" onclick="selectCity(${i})">${c.name}</button>`
+  ).join('');
+}
+
+function renderInputs() {
+  const total = getTotalDays();
+  document.getElementById('totalDays').textContent = total;
+  const end = dateStr(addDays(parseDate(state.startDs), total - 1));
+  document.getElementById('endDate').textContent = formatDate(end);
+  const { min, max } = getDueLimits();
+  const input = document.getElementById('startDateInput');
+  input.min = min;
+  input.max = max;
+  input.value = state.startDs;
+  document.getElementById('btnPrev').disabled = state.startDs <= min;
+  document.getElementById('btnNext').disabled = state.startDs >= max;
+  document.getElementById('rangeHint').textContent =
+    `可选范围：${formatDate(min)} ～ ${formatDate(max)}`;
+}
+
+function renderStats() {
+  const s = calcStats(state.startDs, getTotalDays());
+  document.getElementById('statHoliday').textContent = s.holiday;
+  document.getElementById('statWeekend').textContent = s.weekend;
+  document.getElementById('statWorkday').textContent = s.workday;
+  document.getElementById('statTotal').textContent = getTotalDays();
+  const bd = document.getElementById('holidayBreakdown');
+  bd.innerHTML = Object.entries(s.byHoliday)
+    .map(([name, n]) => `<span class="hb-tag">${name} ${n}天</span>`).join('');
+}
+
+function renderBest() {
+  const best = findBest(state.dueDs, getTotalDays());
+  const cur = calcStats(state.startDs, getTotalDays());
+  const box = document.getElementById('bestPlanBox');
+  if (best.workday === cur.workday) {
+    box.innerHTML = `<div class="best-plan already-best">
+      <div class="diff">当前方案已是最优 🎉</div>
+      <div class="desc">产假内工作日 ${cur.workday} 天，非工作日 ${cur.holiday + cur.weekend} 天</div>
+    </div>`;
+  } else {
+    const diff = best.workday - cur.workday;
+    box.innerHTML = `<div class="best-plan">
+      <div class="diff">建议从 ${formatDate(best.startDs)} 开始</div>
+      <div class="desc">产假内工作日 ${best.workday} 天，比当前方案多替代 ${diff} 个工作日</div>
+      <button class="apply-btn" onclick="applyBest('${best.startDs}')">一键应用此方案</button>
+    </div>`;
+  }
+}
+
+function renderCalendar() {
+  const total = getTotalDays();
+  const startD = parseDate(state.startDs);
+  const endD = addDays(startD, total - 1);
+
+  // Extend range to include combo segs
+  const segs = state.comboSegs;
+  const allStart = segs.length ? parseDate(segs[0].start) : startD;
+  const allEnd = segs.length ? parseDate(segs[segs.length-1].end) : endD;
+  const calStart = allStart < startD ? allStart : startD;
+  const calEnd = allEnd > endD ? allEnd : endD;
+
+  // Build a map: ds -> combo type (non-maternity segs only)
+  const comboMap = {};
+  for (const s of segs) {
+    if (s.type === 'maternity') continue;
+    let d = parseDate(s.start);
+    const e = parseDate(s.end);
+    while (d <= e) {
+      comboMap[dateStr(d)] = s.type;
+      d = addDays(d, 1);
+    }
+  }
+
+  const months = [];
+  let cur = new Date(calStart.getFullYear(), calStart.getMonth(), 1);
+  const endMonth = new Date(calEnd.getFullYear(), calEnd.getMonth(), 1);
+  while (cur <= endMonth) {
+    months.push(new Date(cur));
+    cur.setMonth(cur.getMonth() + 1);
+  }
+
+  const todayDs = dateStr(new Date());
+  const matStartDs = state.startDs;
+  const matEndDs = dateStr(endD);
+
+  document.getElementById('calMonths').innerHTML = months.map(m => {
+    const yr = m.getFullYear(), mo = m.getMonth();
+    const firstDow = new Date(yr, mo, 1).getDay();
+    const daysInMonth = new Date(yr, mo + 1, 0).getDate();
+    const dows = ['日','一','二','三','四','五','六'];
+    let cells = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+    for (let i = 0; i < firstDow; i++) cells += `<div></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const ds = `${yr}-${String(mo+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const inMat = ds >= matStartDs && ds <= matEndDs;
+      const comboType = comboMap[ds];
+      const t = getDayType(ds);
+      let cls = 'cal-day';
+      if (comboType) {
+        cls += ` ${comboType === 'wedding' ? 'wedding-day' : comboType}`;
+      } else if (!inMat) {
+        cls += ' outside';
+      } else if (t === 'holiday') cls += ' holiday';
+      else if (t === 'makeup') cls += ' makeup';
+      else if (t === 'weekend') cls += ' weekend';
+      else cls += ' in-leave';
+      if (ds === todayDs) cls += ' today';
+      const yr2 = +ds.slice(0,4);
+      const hlName = HOLIDAY_DATA[yr2]?.holidays[ds];
+      const tip = t === 'makeup' ? '<span class="tip">补班</span>' :
+                  hlName ? `<span class="tip">${hlName.replace(/节$/,'')}</span>` : '';
+      cells += `<div class="${cls}">${d}${tip}</div>`;
+    }
+    return `<div class="cal-month"><div class="cal-month-title">${yr}年${mo+1}月</div><div class="cal-grid">${cells}</div></div>`;
+  }).join('');
+}
+
+function renderHistory() {
+  const history = getHistory();
+  const list = document.getElementById('historyList');
+  if (!history.length) {
+    list.innerHTML = '<div class="empty-history">暂无历史记录，保存方案后显示</div>';
+    return;
+  }
+  const maxScore = Math.max(...history.map(h => h.holiday + h.weekend));
+  list.innerHTML = history.map((h, i) => {
+    const score = h.holiday + h.weekend;
+    const isBest = score === maxScore;
+    return `<div class="history-card${isBest ? ' best-hist' : ''}">
+      <div class="h-top">
+        <div>
+          <div class="h-main">${h.city}·${h.birthType === '0' ? '顺产' : '剖腹产'}
+            ${isBest ? '<span class="best-badge">最优</span>' : ''}
+          </div>
+          <div class="h-sub">产假：${formatDate(h.startDs)} ～ ${formatDate(h.endDs)}（${h.totalDays}天）</div>
+          <div class="h-sub">实际休假：${formatDate(h.comboStart || h.startDs)} ～ ${formatDate(h.comboEnd || h.endDs)}（${h.comboTotal || h.totalDays}天）</div>
+          <div class="h-sub">预产期：${formatDate(h.dueDs)}</div>
+        </div>
+        <button class="del-btn" onclick="deleteHistory(${i})" title="删除">×</button>
+      </div>
+      <div class="h-stats">
+        <div class="h-stat">节假日 <span>${h.holiday}</span></div>
+        <div class="h-stat">周末 <span>${h.weekend}</span></div>
+        <div class="h-stat">非工作日 <span>${score}</span></div>
+        <div class="h-stat">工作日 <span>${h.workday}</span></div>
+      </div>
+      ${h.comboTotal ? `<div class="h-stats" style="margin-top:4px;padding-top:6px;border-top:1px solid #e5e5ea;">
+        <div class="h-stat" style="color:#6e6e73;">实际含工作日 <span>${h.comboWorkday}</span></div>
+        <div class="h-stat" style="color:#6e6e73;">实际含非工作日 <span>${h.comboNonwork}</span></div>
+      </div>` : ''}
+      <div style="font-size:11px;color:#aeaeb2;margin-top:6px;">${h.savedAt}</div>
+    </div>`;
+  }).join('');
+}
+
+function render() {
+  renderCities();
+  renderInputs();
+  renderStats();
+  renderBest();
+  renderCombo();
+  renderCalendar();
+  renderHistory();
+}
+
+// ── History storage ────────────────────────────────────────
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem('mlh') || '[]'); } catch { return []; }
+}
+function saveHistoryData(arr) {
+  localStorage.setItem('mlh', JSON.stringify(arr.slice(-20)));
+}
+
+// ── Combo plan ─────────────────────────────────────────────
+// Extend a start date backwards to include any immediately preceding weekends/holidays
+function extendStartBack(ds) {
+  let d = addDays(parseDate(ds), -1);
+  while (true) {
+    const t = getDayType(dateStr(d));
+    if (t === 'holiday' || t === 'weekend') d = addDays(d, -1);
+    else break;
+  }
+  return dateStr(addDays(d, 1)); // first non-workday before ds, or ds itself
+}
+// Extend an end date forwards to include any immediately following weekends/holidays
+function extendEndForward(ds) {
+  let d = addDays(parseDate(ds), 1);
+  while (true) {
+    const t = getDayType(dateStr(d));
+    if (t === 'holiday' || t === 'weekend') d = addDays(d, 1);
+    else break;
+  }
+  return dateStr(addDays(d, -1));
+}
+// Count N work days forward (dir=1) or backward (dir=-1) from startDs (exclusive)
+function countWorkDays(fromDs, n, dir) {
+  if (n === 0) return fromDs;
+  let d = parseDate(fromDs);
+  let counted = 0;
+  while (counted < n) {
+    d = addDays(d, dir);
+    const t = getDayType(dateStr(d));
+    if (t !== 'holiday' && t !== 'weekend') counted++;
+  }
+  return dateStr(d);
+}
+
+// Count calendar days spanning N work days (for display)
+function workDaySpan(startDs, n, dir) {
+  // Returns {start, end} calendar range covering those N work days
+  if (n === 0) return null;
+  const endDs = countWorkDays(startDs, n, dir);
+  return dir === -1
+    ? { start: endDs, end: dateStr(addDays(parseDate(startDs), -1)) }
+    : { start: dateStr(addDays(parseDate(startDs), 1)), end: endDs };
+}
+
+function calcComboStats(startDs, endDs) {
+  const start = parseDate(startDs), end = parseDate(endDs);
+  let total = 0, workday = 0, nonwork = 0;
+  let d = start;
+  while (d <= end) {
+    total++;
+    const t = getDayType(dateStr(d));
+    if (t !== 'holiday' && t !== 'weekend') workday++; else nonwork++;
+    d = addDays(d, 1);
+  }
+  return { total, workday, nonwork };
+}
+
+function renderCombo() {
+  const annualPre = +document.getElementById('annualPre').value;
+  const wedding = +document.getElementById('wedding').value;
+  const annualPost = +document.getElementById('annualPost').value;
+
+  const matStart = state.startDs;
+  const matEnd = dateStr(addDays(parseDate(matStart), getTotalDays() - 1));
+
+  // Build segments going backwards from maternity start
+  const segs = [];
+
+  // Wedding: 10 work days immediately before maternity
+  let weddingEnd = dateStr(addDays(parseDate(matStart), -1));
+  let weddingStart = null;
+  if (wedding > 0) {
+    weddingStart = countWorkDays(matStart, wedding, -1);
+    segs.unshift({ type: 'wedding', label: '婚假', start: weddingStart, end: weddingEnd, days: wedding, unit: '工作日' });
+  }
+
+  // Annual pre: before wedding (or before maternity if no wedding)
+  const preBoundary = weddingStart || matStart;
+  let annualPreEnd = dateStr(addDays(parseDate(preBoundary), -1));
+  let annualPreStart = null;
+  if (annualPre > 0) {
+    annualPreStart = countWorkDays(preBoundary, annualPre, -1);
+    segs.unshift({ type: 'annual-pre', label: '产前年假', start: annualPreStart, end: annualPreEnd, days: annualPre, unit: '天' });
+  }
+
+  // Maternity
+  segs.push({ type: 'maternity', label: '产假', start: matStart, end: matEnd, days: getTotalDays(), unit: '天' });
+
+  // Annual post: after maternity — start at first workday after matEnd
+  if (annualPost > 0) {
+    const postStart = countWorkDays(matEnd, 1, 1);   // first workday after matEnd
+    const postEnd = countWorkDays(matEnd, annualPost, 1); // Nth workday after matEnd
+    segs.push({ type: 'annual-post', label: '产后年假', start: postStart, end: postEnd, days: annualPost, unit: '天' });
+  }
+
+  // Overall range — extend to include adjacent weekends/holidays
+  const rawStart = segs[0].start;
+  const rawEnd = segs[segs.length - 1].end;
+  const overallStart = extendStartBack(rawStart);
+  const overallEnd = extendEndForward(rawEnd);
+  const overall = calcComboStats(overallStart, overallEnd);
+  const matStats = calcComboStats(matStart, matEnd);
+
+  // Save to state for calendar and history
+  state.comboSegs = segs;
+  state.comboActualStart = overallStart;
+  state.comboActualEnd = overallEnd;
+  state.comboActualStats = overall;
+
+  // Render timeline
+  document.getElementById('comboTimeline').innerHTML = segs.map(s =>
+    `<div class="combo-seg ${s.type}">
+      <span class="seg-label">${s.label}</span>
+      <span class="seg-dates">${formatDate(s.start)} ～ ${formatDate(s.end)}</span>
+      <span class="seg-days">${s.days} ${s.unit}</span>
+    </div>`
+  ).join('');
+
+  const extraWorkdays = overall.workday - matStats.workday;
+  document.getElementById('comboTotal').innerHTML = `
+    <div class="ct-item">实际休假 <strong>${overall.total}</strong> 天（${formatDate(overallStart)} ～ ${formatDate(overallEnd)}）</div>
+    <div class="ct-item">替代工作日 <strong>${overall.workday}</strong> 天</div>
+    <div class="ct-item">比纯产假多替代 <strong style="color:#34c759">${extraWorkdays}</strong> 个工作日</div>
+  `;
+
+  const noteLines = [];
+  if (annualPre > 0) noteLines.push(`· 产前年假 ${annualPre} 天：紧接婚假前使用，延长产前连假起点`);
+  if (wedding > 0) noteLines.push(`· 婚假 ${wedding} 工作日：须在产假开始前紧接使用，共占用约 ${Math.round((parseDate(matStart) - parseDate(segs.find(s=>s.type==='wedding')?.start || matStart)) / 86400000)} 个自然日`);
+  if (annualPost > 0) noteLines.push(`· 产后年假 ${annualPost} 天：产假结束次日起使用，推迟返岗`);
+  noteLines.push('· 以上方案均为工作日假期，不占用产假天数');
+  document.getElementById('comboNote').innerHTML = noteLines.join('<br>');
+}
+
+// ── Actions ────────────────────────────────────────────────
+function selectCity(i) {
+  state.cityIdx = i;
+  render();
+}
+function applyBest(ds) {
+  state.startDs = ds;
+  render();
+}
+function deleteHistory(i) {
+  const h = getHistory();
+  h.splice(i, 1);
+  saveHistoryData(h);
+  renderHistory();
+}
+
+document.getElementById('dueDate').addEventListener('change', e => {
+  state.dueDs = e.target.value;
+  // reset startDs to default (due - 15), clamped to range
+  const due = parseDate(state.dueDs);
+  const def = dateStr(addDays(due, -15));
+  const { min, max } = getDueLimits();
+  state.startDs = def < min ? min : def > max ? max : def;
+  render();
+});
+
+document.querySelectorAll('input[name="birthType"]').forEach(r => {
+  r.addEventListener('change', e => { state.extraDays = +e.target.value; render(); });
+});
+
+document.getElementById('startDateInput').addEventListener('change', e => {
+  if (!e.target.value) return;
+  const { min, max } = getDueLimits();
+  const v = e.target.value;
+  state.startDs = v < min ? min : v > max ? max : v;
+  render();
+});
+
+document.getElementById('btnPrev').onclick = () => {
+  const { min } = getDueLimits();
+  if (state.startDs > min) {
+    state.startDs = dateStr(addDays(parseDate(state.startDs), -1));
+    render();
+  }
+};
+document.getElementById('btnNext').onclick = () => {
+  const { max } = getDueLimits();
+  if (state.startDs < max) {
+    state.startDs = dateStr(addDays(parseDate(state.startDs), 1));
+    render();
+  }
+};
+
+document.getElementById('saveBtn').onclick = () => {
+  const s = calcStats(state.startDs, getTotalDays());
+  const total = getTotalDays();
+  const endDs = dateStr(addDays(parseDate(state.startDs), total - 1));
+  const birthType = document.querySelector('input[name="birthType"]:checked').value;
+  const segs = state.comboSegs;
+  const comboStart = state.comboActualStart || state.startDs;
+  const comboEnd = state.comboActualEnd || endDs;
+  const comboStats = state.comboActualStats || calcComboStats(comboStart, comboEnd);
+  const entry = {
+    savedAt: new Date().toLocaleString('zh-CN'),
+    city: CITIES[state.cityIdx].name,
+    dueDs: state.dueDs,
+    birthType,
+    totalDays: total,
+    startDs: state.startDs,
+    endDs,
+    holiday: s.holiday,
+    weekend: s.weekend,
+    workday: s.workday,
+    comboStart,
+    comboEnd,
+    comboTotal: comboStats.total,
+    comboWorkday: comboStats.workday,
+    comboNonwork: comboStats.nonwork,
+  };
+  const h = getHistory();
+  h.push(entry);
+  saveHistoryData(h);
+  renderHistory();
+  document.getElementById('saveBtn').textContent = '已保存 ✓';
+  setTimeout(() => { document.getElementById('saveBtn').textContent = '保存本次方案'; }, 1500);
+};
+
+document.getElementById('clearBtn').onclick = () => {
+  if (confirm('确定清空全部查询历史？此操作不可恢复。')) {
+    saveHistoryData([]);
+    renderHistory();
+  }
+};
+
+// ── Init ───────────────────────────────────────────────────
+['annualPre','wedding','annualPost'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    document.getElementById(id + 'Val').textContent = el.value;
+    renderCombo();
+    renderCalendar();
+  });
+});
+
+(function init() {
+  const due = parseDate(state.dueDs);
+  state.startDs = dateStr(addDays(due, -15));
+  render();
+})();
+</script>
+</body>
+</html>
